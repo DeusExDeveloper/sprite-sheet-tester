@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite sheet tester</title>
+<meta name="claude:search" content="A browser tool for testing sprite sheet animations. Load a sprite sheet, optionally add a second one to view side by side, slice each by rows and columns or frame size, and play them in sync with FPS, loop, ping-pong, zoom, onion skin and flip controls. A Combine button layers both sheets in one preview where either can be shifted into place, and each sheet has a sheet view and a drag-and-drop sequence editor for a custom frame order. Similar to online sprite animation previewers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efece6,#191716);--panel:light-dark(#fff,#24211f);--ink:light-dark(#1d1b1a,#efebe5);--mute:light-dark(#6b6560,#a39c95);--line:light-dark(#d9d4cc,#3a3532);--acc:#e2553b;--acc2:light-dark(#2f6f8f,#6fb3d4);--ck1:light-dark(#d8d4ce,#3a3633);--ck2:light-dark(#f4f2ee,#2b2826)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Nunito",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--panel);border-radius:999px;cursor:pointer;font-weight:700}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.45;cursor:not-allowed}
+button.on,button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=number],input[type=text],select{min-height:44px;width:100%;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.card[data-layer]{--str:color-mix(in srgb,var(--ink) 5%,transparent);background:repeating-linear-gradient(45deg,transparent 0 14px,var(--str) 14px 16px),var(--panel)}
+.card[data-layer="2"]{background:repeating-linear-gradient(-45deg,transparent 0 14px,var(--str) 14px 16px),var(--panel)}
+.card[data-layer="2"]{--t2:#74718e;--panel:light-dark(color-mix(in srgb,var(--t2) 24%,#fff),color-mix(in srgb,var(--t2) 18%,#191716));--line:light-dark(color-mix(in srgb,var(--t2) 45%,#fff),color-mix(in srgb,var(--t2) 34%,#191716));--bg:light-dark(color-mix(in srgb,var(--t2) 12%,#fff),color-mix(in srgb,var(--t2) 10%,#191716))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgb(0 0 0/.04),0 8px 24px -12px rgb(0 0 0/.12)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.grow{flex:1}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:10px}
+.hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.hd h2{flex:1;font-size:24px}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.stack>*{margin-top:16px}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="one">
+
+<style>
+header{padding:20px 0 14px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,46px)}header h1 b{color:var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--panel)}
+.seg button{border:0;min-height:38px;background:none}.seg button.on{background:var(--ink);color:var(--bg)}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.tools .bar{margin:0}
+</style>
+<header><div class="wrap">
+  <h1>Sprite sheet <b>tester</b></h1>
+  <div class="seg" id="theme" role="group" aria-label="Theme"><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+</div></header>
+
+<section class="wrap"><div class="card tools">
+  <label>FPS <span id="fpsv"></span><input type="range" id="fps" min="1" max="60" value="10"></label>
+  <label>Zoom <span id="zoomv"></span><input type="range" id="zoom" min="0" max="12" value="0"></label>
+  <label>Playback<select id="mode"><option value="loop">Loop</option><option value="pingpong">Ping-pong</option><option value="once">Play once</option><option value="reverse">Reverse loop</option></select></label>
+  <label>Background<select id="bgsel"><option>checker</option><option>dark</option><option>light</option><option>green</option><option>magenta</option></select></label>
+  <div class="bar"><button id="flip">Flip H</button><button id="onion">Onion skin</button></div>
+</div></section>
+
+<style>
+.trio{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:stretch;margin-top:16px}
+@media(max-width:860px){.trio{grid-template-columns:minmax(0,1fr)}}
+.stage{display:grid;place-items:center;height:clamp(240px,44vh,480px);border-radius:10px;overflow:auto;border:1px solid var(--line);margin-top:12px;position:relative}
+.stage.checker{background:repeating-conic-gradient(var(--ck1) 0 25%,var(--ck2) 0 50%) 0 0/20px 20px}
+.stage.dark{background:#111}.stage.light{background:#fafafa}.stage.green{background:#00b140}.stage.magenta{background:#ff00ff}
+.pv{image-rendering:pixelated;image-rendering:crisp-edges;display:block;max-width:100%;max-height:100%}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--mute);font-size:15px;background:var(--panel)}
+body[data-drop="1"] #st1,body[data-drop="2"] #st2,body[data-drop] #combo:not([hidden]) #st3{border:1px dashed var(--acc)}
+.info{font-size:14px;color:var(--mute);margin-top:10px}.info strong{color:var(--ink)}
+#comb{writing-mode:horizontal-tb}
+#cv3{cursor:move;touch-action:none}
+body.one [data-layer="2"],body.one .mid{display:none!important}
+body.one .trio,body.one #slicing{grid-template-columns:minmax(0,1fr)}
+body:not(.one) #add2{display:none}
+.add{display:inline-flex;align-items:center;gap:8px}.ic{width:18px;height:18px;flex:none}
+.pad{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.pad button{padding:0;border-radius:10px}
+</style>
+<section class="wrap">
+  <div class="trio" id="split">
+    <article class="card" data-layer="1">
+      <div class="hd"><h2>Sheet 1</h2><button class="pri add" data-open="1" title="Add a sprite sheet"><svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1 1h5.33v5.33H1zM11.67 1H17v5.33h-5.33zM6.33 6.33h5.34v5.34H6.33zM1 11.67h5.33V17H1zM11.67 11.67H17V17h-5.33z" fill="currentColor"/></svg>Add</button><button id="sample">Sample</button><button id="add2">+ Second sheet</button></div>
+      <div class="stage checker" id="st1"><canvas class="pv" id="cv1"></canvas><div class="empty" id="em1">Drop a sprite sheet here or press Add</div></div>
+      <div class="bar"><button class="cb" data-a="back" aria-label="Previous frame">◀|</button><button class="cb pl on" data-a="play">Pause</button><button class="cb" data-a="fwd" aria-label="Next frame">|▶</button></div>
+      <div class="info" id="in1"></div>
+    </article>
+    <div class="mid" style="display:grid;place-items:center"><button id="comb" class="pri" disabled>Combine</button></div>
+    <article class="card" data-layer="2">
+      <div class="hd"><h2>Sheet 2</h2><button class="pri add" data-open="2" title="Add a sprite sheet"><svg class="ic" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1 1h5.33v5.33H1zM11.67 1H17v5.33h-5.33zM6.33 6.33h5.34v5.34H6.33zM1 11.67h5.33V17H1zM11.67 11.67H17V17h-5.33z" fill="currentColor"/></svg>Add</button><button id="puff" title="Load a sample air puff that fits sheet 1">Sample</button><button id="rem2">Remove</button></div>
+      <div class="stage checker" id="st2"><canvas class="pv" id="cv2"></canvas><div class="empty" id="em2">Drop a second sheet here, press Add, or Sample</div></div>
+      <div class="bar"><button class="cb" data-a="back" aria-label="Previous frame">◀|</button><button class="cb pl on" data-a="play">Pause</button><button class="cb" data-a="fwd" aria-label="Next frame">|▶</button></div>
+      <div class="info" id="in2"></div>
+    </article>
+  </div>
+
+  <article class="card" id="combo" hidden style="margin-top:16px">
+    <div class="hd"><h2>Combined</h2><button id="sep">Separate</button></div>
+    <div class="duo" style="margin-top:0">
+      <div>
+        <div class="stage checker" id="st3"><canvas class="pv" id="cv3"></canvas></div>
+        <div class="bar"><button class="cb" data-a="back" aria-label="Previous frame">◀|</button><button class="cb pl on" data-a="play">Pause</button><button class="cb" data-a="fwd" aria-label="Next frame">|▶</button></div>
+        <div class="info" id="in3"></div>
+      </div>
+      <div>
+        <h3 style="font-size:18px;margin-top:12px">Shifting</h3>
+        <p class="note">Pick which sheet to move, then drag it in the preview, type X/Y, or use the arrows (shift-click moves 5 px).</p>
+        <div class="bar"><span style="font-size:14px;color:var(--mute)">Shift sheet</span><div class="seg" id="tg" role="group" aria-label="Sheet to shift"><button data-n="1">1</button><button data-n="2">2</button></div></div>
+        <div class="row" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:center">
+          <label>X (px)<input type="number" id="sx" value="0"></label>
+          <label>Y (px)<input type="number" id="sy" value="0"></label>
+          <div class="pad" role="group" aria-label="Nudge">
+            <span></span><button id="nu" title="Up">↑</button><span></span>
+            <button id="nl" title="Left">←</button><button id="nr0" title="Reset position" style="font-size:13px">○</button><button id="nr" title="Right">→</button>
+            <span></span><button id="nd" title="Down">↓</button><span></span>
+          </div>
+        </div>
+        <div class="row" style="align-items:end">
+          <label>Opacity of this sheet <span id="opv">100%</span><input type="range" id="op" min="10" max="100" value="100"></label>
+          <label>On top<select id="top"><option value="2">Sheet 2</option><option value="1">Sheet 1</option></select></label>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<style>
+.sheetbox{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;min-height:60px;background:repeating-conic-gradient(var(--ck1) 0 25%,var(--ck2) 0 50%) 0 0/16px 16px}
+.sheetbox canvas{display:block;cursor:crosshair;image-rendering:pixelated}
+.warn{color:var(--acc);font-size:14px;margin-top:8px}
+.strip{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:10px;min-height:96px;background:var(--bg);align-content:flex-start}
+.strip:empty::before{content:attr(data-empty);color:var(--mute);font-size:14px;align-self:center}
+.pal{max-height:260px;overflow:auto}
+.th{position:relative;width:64px;height:78px;border:2px solid var(--line);border-radius:8px;display:grid;grid-template-rows:56px 1fr;place-items:center;cursor:grab;user-select:none;background:repeating-conic-gradient(var(--ck1) 0 25%,var(--ck2) 0 50%) 0 0/10px 10px}
+.th canvas{image-rendering:pixelated;max-width:56px;max-height:56px}
+.th span{font-size:13px;background:var(--panel);width:100%;text-align:center;border-radius:0 0 6px 6px;line-height:20px}
+.th.cur{border-color:var(--acc)}
+.th.ins::before{content:"";position:absolute;left:-7px;top:4px;bottom:4px;width:4px;background:var(--acc2);border-radius:2px}
+.strip.ins-end::after{content:"";width:4px;background:var(--acc2);border-radius:2px;height:72px}
+.th .x{position:absolute;top:-9px;right:-9px;min-height:0;width:24px;height:24px;padding:0;border-radius:50%;font-size:14px;line-height:1}
+.sh{display:flex;align-items:center;gap:12px;margin:18px 0 8px}.sh h3{font-size:17px}
+.psel{min-height:38px}
+</style>
+<section class="wrap duo" id="slicing"></section>
+<section class="wrap stack" id="lower" style="padding-bottom:24px"></section>
+
+<footer class="wrap" style="padding:8px 16px 32px;text-align:center;font-size:14px;color:var(--mute)">Images stay in your browser · Space play/pause, ← → step · v1.0</footer>
+
+<style>
+#ask{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);padding:16px;z-index:9}
+#ask.open{display:grid}
+#ask .card{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+#askPrev{display:block;max-width:100%;max-height:45vh;margin:12px auto 0;image-rendering:pixelated;background:repeating-conic-gradient(var(--ck1) 0 25%,var(--ck2) 0 50%) 0 0/16px 16px}
+</style>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="askT"><form class="card" id="askForm">
+  <h2 id="askT" style="font-size:26px">How is this sheet split?</h2>
+  <canvas id="askPrev"></canvas>
+  <div class="row">
+    <label>Columns<input type="number" id="aCols" min="1" value="1"></label>
+    <label>Rows<input type="number" id="aRows" min="1" value="1"></label>
+  </div>
+  <div class="info" id="askInfo"></div>
+  <div class="bar"><span class="grow"></span><button type="button" id="askNo">Cancel</button><button class="pri" type="submit">Start animation</button></div>
+</form></div>
+<div id="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfmT" style="position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);padding:16px;z-index:10"><div class="card" style="width:min(440px,100%)">
+  <h2 id="cfmT" style="font-size:22px">Replace this sprite sheet?</h2>
+  <p class="note" id="cfmMsg" style="font-size:15px"></p>
+  <div class="bar"><span class="grow"></span><button id="cfmNo">Cancel</button><button class="pri" id="cfmYes">Replace</button></div>
+</div></div>
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const N=[1,2];
+
+// ---------- build the per-sheet panels ----------
+$('slicing').innerHTML=N.map(n=>`
+<article class="card" data-layer="${n}">
+  <h2 style="font-size:22px">Sheet ${n} slicing</h2>
+  <div class="row"><label>Slice by<select id="slice${n}"><option value="grid">Columns × rows</option><option value="size">Frame size (px)</option></select></label></div>
+  <div class="row" id="gi${n}"><label>Columns<input type="number" id="cols${n}" min="1" value="1"></label><label>Rows<input type="number" id="rows${n}" min="1" value="1"></label></div>
+  <div class="row" id="si${n}" hidden><label>Frame width<input type="number" id="fw${n}" min="1" value="32"></label><label>Frame height<input type="number" id="fh${n}" min="1" value="32"></label></div>
+  <div class="row"><label>Offset X<input type="number" id="ox${n}" min="0" value="0"></label><label>Offset Y<input type="number" id="oy${n}" min="0" value="0"></label><label>Gap X<input type="number" id="gx${n}" min="0" value="0"></label><label>Gap Y<input type="number" id="gy${n}" min="0" value="0"></label></div>
+  <div class="row"><label>First frame<input type="number" id="r0${n}" min="0" value="0"></label><label>Last frame<input type="number" id="r1${n}" min="0" value="0"></label><label>Frame delay<input type="number" id="delay${n}" value="0" title="Start this sheet this many frames later"></label></div>
+  <div class="bar"><button id="all${n}">Use all frames</button><button id="rowb${n}">Use current row</button></div>
+  <div class="warn" id="warn${n}"></div>
+</article>`).join('');
+
+$('lower').innerHTML=N.map(n=>`
+<article class="card" data-layer="${n}">
+  <div class="hd"><h2>Sheet ${n}</h2><label style="display:flex;gap:8px;align-items:center">Zoom <select id="sz${n}" style="width:auto"><option value="0" selected>Fit</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option></select></label></div>
+  <p class="note">Click a frame to set the first frame, shift-click to set the last. While sequence ${n} is playing, clicking adds the frame to it.</p>
+  <div class="sheetbox" id="sb${n}"><canvas id="sh${n}"></canvas></div>
+</article>`).join('')+N.map(n=>`
+<article class="card" data-layer="${n}">
+  <h2 style="font-size:24px">Sequence ${n}</h2>
+  <p class="note">Click a frame to add it to the end, or drag it into place. Drag inside the sequence to reorder; drag an item back to the frames (or press ×) to remove it. Repeats are fine.</p>
+  <div class="sh"><h3>Frames</h3><button class="psel on" id="pf${n}" aria-pressed="true">▶ Playing</button></div>
+  <div class="strip pal" id="pal${n}" data-empty="Load sheet ${n} to see its frames"></div>
+  <div class="sh"><h3>Your sequence</h3><button class="psel" id="ps${n}" aria-pressed="false" disabled>▶ Play</button></div>
+  <div class="strip" id="seq${n}" data-empty="Drop or click frames here"></div>
+  <div class="row"><label>As numbers (edit and press Enter)<input type="text" id="sn${n}" inputmode="numeric" placeholder="e.g. 0, 1, 3, 5, 1"></label></div>
+  <div class="bar"><button id="su${n}">Undo</button><button id="sr${n}">Copy range</button><button id="sv${n}">Reverse</button><button id="sp${n}">Add ping-pong</button><span class="grow"></span><button id="sc${n}">Clear</button></div>
+</article>`).join('');
+
+// ---------- state ----------
+const LS=N.map(n=>({n,img:null,G:null,seq:[],seqOn:false,hist:[],dx:0,dy:0,op:100,palKey:''}));
+const L1=LS[0],L2=LS[1];
+let tick=0,playing=true,acc=0,last=0,flip=false,onion=false,comb=false,tgt=2,lastL=L1,drag=null,pend=null,pendN=1;
+const mod=(a,b)=>((a%b)+b)%b;
+
+function geom(L){
+  const n=L.n,img=L.img,W=img.width,H=img.height,v=k=>Math.max(0,parseInt($(k+n).value)||0);
+  const ox=v('ox'),oy=v('oy'),gx=v('gx'),gy=v('gy');let cols,rows,fw,fh;
+  if($('slice'+n).value==='grid'){cols=Math.max(1,v('cols'));rows=Math.max(1,v('rows'));
+    fw=Math.floor((W-ox-gx*(cols-1))/cols);fh=Math.floor((H-oy-gy*(rows-1))/rows)}
+  else{fw=Math.max(1,v('fw'));fh=Math.max(1,v('fh'));cols=Math.max(1,Math.floor((W-ox+gx)/(fw+gx)));rows=Math.max(1,Math.floor((H-oy+gy)/(fh+gy)))}
+  fw=Math.max(1,fw);fh=Math.max(1,fh);const total=cols*rows;
+  const r0=Math.min(v('r0'),total-1),r1=Math.min(Math.max(v('r1'),r0),total-1);
+  return{W,H,ox,oy,gx,gy,cols,rows,fw,fh,total,r0,r1,delay:parseInt($('delay'+n).value)||0};
+}
+const rect=(L,k)=>{const G=L.G;return[G.ox+(k%G.cols)*(G.fw+G.gx),G.oy+Math.floor(k/G.cols)*(G.fh+G.gy)]};
+const list=L=>L.seqOn&&L.seq.length?L.seq:Array.from({length:L.G.r1-L.G.r0+1},(_,i)=>L.G.r0+i);
+const loaded=()=>LS.filter(L=>L.img&&L.G);
+function at(L,t=tick){
+  const ls=list(L),n=ls.length,m=$('mode').value,x=t-L.G.delay;let p;
+  if(m==='reverse')p=n-1-mod(x,n);
+  else if(m==='pingpong'){if(n<2)p=0;else{const per=2*n-2,q=mod(x,per);p=q<n?q:per-q}}
+  else if(m==='once')p=Math.max(0,Math.min(n-1,x));
+  else p=mod(x,n);
+  return{p,n,k:ls[p]};
+}
+const ended=()=>loaded().every(L=>tick-L.G.delay>=list(L).length-1);
+
+function fz(st,w,h){const v=+$('zoom').value;if(v)return v;const s=Math.min((st.clientWidth-24)/w,(st.clientHeight-24)/h);return s>=1?Math.floor(s):Math.max(.05,s)}
+function box(){
+  const ls=loaded();if(!ls.length)return{x0:0,y0:0,w:1,h:1};
+  const x0=Math.min(...ls.map(L=>L.dx)),y0=Math.min(...ls.map(L=>L.dy));
+  return{x0,y0,w:Math.max(...ls.map(L=>L.dx+L.G.fw))-x0,h:Math.max(...ls.map(L=>L.dy+L.G.fh))-y0};
+}
+
+// ---------- update + draw ----------
+function update(){
+  $('fpsv').textContent=$('fps').value;$('zoomv').textContent=+$('zoom').value?$('zoom').value+'×':'Fit';
+  for(const id of['st1','st2','st3'])$(id).className='stage '+$('bgsel').value;
+  for(const L of LS){
+    const n=L.n,grid=$('slice'+n).value==='grid';$('gi'+n).hidden=!grid;$('si'+n).hidden=grid;
+    $('em'+n).hidden=!!L.img;$('cv'+n).hidden=!L.img;
+    if(!L.img){L.G=null;$('in'+n).textContent='';$('warn'+n).textContent='';$('pal'+n).textContent='';L.palKey='';renderSeq(L);const sh=$('sh'+n);sh.width=sh.height=0;continue}
+    const G=L.G=geom(L);
+    if(grid){$('fw'+n).value=G.fw;$('fh'+n).value=G.fh}else{$('cols'+n).value=G.cols;$('rows'+n).value=G.rows}
+    const uw=G.ox+G.cols*G.fw+(G.cols-1)*G.gx,uh=G.oy+G.rows*G.fh+(G.rows-1)*G.gy;
+    $('warn'+n).textContent=(uw!==G.W||uh!==G.H)?`Grid covers ${uw}×${uh} px of a ${G.W}×${G.H} image — check columns, rows, offset or gap.`:'';
+    L.seq=L.seq.filter(k=>k<G.total);
+    renderPal(L);renderSeq(L);
+  }
+  if(!(L1.img&&L2.img))comb=false;
+  $('comb').disabled=!(L1.img&&L2.img);$('rem2').disabled=!L2.img;
+  $('split').hidden=comb;$('combo').hidden=!comb;
+  const fit=(cv,st,w,h)=>{const z=fz($(st),w,h);cv.width=Math.max(1,Math.round(w*z));cv.height=Math.max(1,Math.round(h*z))};
+  if(comb){const b=box();fit($('cv3'),'st3',b.w,b.h)}
+  else for(const L of loaded())fit($('cv'+L.n),'st'+L.n,L.G.fw,L.G.fh);
+  syncShift();save();draw();
+}
+
+function frame(c,L,k,x,y,z,a=1){const[sx,sy]=rect(L,k),G=L.G;c.globalAlpha=a;c.drawImage(L.img,sx,sy,G.fw,G.fh,x*z,y*z,G.fw*z,G.fh*z);c.globalAlpha=1}
+function paint(cv,fn){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,cv.width,cv.height);c.save();if(flip){c.translate(cv.width,0);c.scale(-1,1)}fn(c);c.restore()}
+function infoTxt(L){const a=at(L),G=L.G;return`Frame <strong>${a.k}</strong> (${a.p+1} of ${a.n}${L.seqOn&&L.seq.length?', sequence':''}) · ${G.fw}×${G.fh} px · sheet ${G.W}×${G.H}, ${G.cols}×${G.rows} = ${G.total} frames`}
+function draw(){
+  const ls=loaded();
+  if(comb){
+    const b=box(),cv=$('cv3'),z=cv.width/b.w,top=+$('top').value,order=top===2?[L1,L2]:[L2,L1];
+    paint(cv,c=>{for(const L of order)if(L.img){if(onion)frame(c,L,at(L,tick-1).k,L.dx-b.x0,L.dy-b.y0,z,.3*L.op/100);frame(c,L,at(L).k,L.dx-b.x0,L.dy-b.y0,z,L.op/100)}});
+    $('in3').innerHTML=ls.map(L=>`Sheet ${L.n} frame <strong>${at(L).k}</strong>`).join(' · ')+` · sheet ${tgt} at ${LS[tgt-1].dx}, ${LS[tgt-1].dy}`;
+  }else for(const L of ls){
+    const cv=$('cv'+L.n),z=cv.width/L.G.fw;
+    paint(cv,c=>{if(onion)frame(c,L,at(L,tick-1).k,0,0,z,.3);frame(c,L,at(L).k,0,0,z)});
+    $('in'+L.n).innerHTML=infoTxt(L);
+  }
+  for(const L of ls){drawSheet(L);markSeq(L)}
+}
+
+function drawSheet(L){
+  const n=L.n,G=L.G,sh=$('sh'+n),c=sh.getContext('2d'),v=+$('sz'+n).value;
+  let s=v;if(!v){s=Math.min(($('sb'+n).clientWidth-2)/G.W,innerHeight*.55/G.H);if(s>=1)s=Math.floor(s)}
+  const w=Math.round(G.W*s),h=Math.round(G.H*s);if(sh.width!==w||sh.height!==h){sh.width=w;sh.height=h}
+  c.imageSmoothingEnabled=false;c.clearRect(0,0,w,h);c.drawImage(L.img,0,0,w,h);
+  const fs=Math.max(10,Math.min(14,G.fh*s/3)),cur=at(L).k,useSeq=L.seqOn&&L.seq.length;c.font=`700 ${fs}px Nunito,sans-serif`;c.textBaseline='top';
+  for(let k=0;k<G.total;k++){
+    const[x,y]=rect(L,k),inR=useSeq?L.seq.includes(k):k>=G.r0&&k<=G.r1;
+    if(!inR){c.fillStyle='rgba(0,0,0,.45)';c.fillRect(x*s,y*s,G.fw*s,G.fh*s)}
+    c.strokeStyle=k===cur?'#e2553b':inR?'rgba(111,179,212,.95)':'rgba(255,255,255,.35)';c.lineWidth=k===cur?3:1;
+    c.strokeRect(x*s+.5,y*s+.5,G.fw*s-1,G.fh*s-1);
+    if(G.fw*s>=22){c.fillStyle='rgba(0,0,0,.6)';const t=String(k),tw=c.measureText(t).width;c.fillRect(x*s+2,y*s+2,tw+6,fs+4);c.fillStyle='#fff';c.fillText(t,x*s+5,y*s+4)}
+  }
+}
+
+// ---------- sequences ----------
+function thumb(L,k,extra){
+  const G=L.G,d=document.createElement('div');d.className='th';d.draggable=true;d.dataset.k=k;
+  const cv=document.createElement('canvas'),z=Math.min(56/G.fw,56/G.fh);cv.width=Math.max(1,Math.round(G.fw*z));cv.height=Math.max(1,Math.round(G.fh*z));
+  const c=cv.getContext('2d');c.imageSmoothingEnabled=false;const[sx,sy]=rect(L,k);c.drawImage(L.img,sx,sy,G.fw,G.fh,0,0,cv.width,cv.height);
+  const t=document.createElement('span');t.textContent=k;d.append(cv,t);if(extra)d.append(extra);return d;
+}
+function renderPal(L){
+  const G=L.G,key=[L.img.src.length,L.img.width,G.cols,G.rows,G.fw,G.fh,G.ox,G.oy,G.gx,G.gy].join();
+  if(key===L.palKey)return;L.palKey=key;const p=$('pal'+L.n);p.textContent='';for(let k=0;k<G.total;k++)p.append(thumb(L,k));
+}
+function renderSeq(L){
+  const n=L.n,el=$('seq'+n);el.textContent='';
+  if(L.img)L.seq.forEach((k,i)=>{const x=document.createElement('button');x.className='x';x.type='button';x.textContent='×';x.setAttribute('aria-label','Remove');const t=thumb(L,k,x);t.dataset.i=i;el.append(t)});
+  if(document.activeElement!==$('sn'+n))$('sn'+n).value=L.seq.join(', ');
+  for(const[b,on]of[[$('pf'+n),!L.seqOn],[$('ps'+n),L.seqOn]]){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.textContent=on?'▶ Playing':'▶ Play'}
+  $('ps'+n).disabled=!L.seq.length;
+}
+function markSeq(L){
+  const on=L.seqOn&&L.seq.length,a=at(L);
+  [...$('seq'+L.n).children].forEach((t,i)=>t.classList.toggle('cur',!!on&&i===a.p));
+  for(const t of $('pal'+L.n).children)t.classList.toggle('cur',!on&&+t.dataset.k===a.k);
+}
+function setSeq(L,arr){lastL=L;L.hist.push(L.seq.slice());if(L.hist.length>100)L.hist.shift();const was=L.seq.length;L.seq=arr;if(arr.length&&!was)L.seqOn=true;if(!arr.length)L.seqOn=false;acc=0;update()}
+function insIdx(el,e){const kids=[...el.children];for(let i=0;i<kids.length;i++){const b=kids[i].getBoundingClientRect();if(e.clientY<b.top||(e.clientY<=b.bottom&&e.clientX<b.left+b.width/2))return i}return kids.length}
+function clearIns(el){el.classList.remove('ins-end');for(const t of el.children)t.classList.remove('ins')}
+
+// ---------- loading ----------
+function setImg(L,img,c,r,shift){
+  L.img=img;const n=L.n;
+  const set={slice:'grid',cols:c,rows:r,ox:0,oy:0,gx:0,gy:0,r0:0,r1:c*r-1};for(const k in set)$(k+n).value=set[k];
+  L.seq=[];L.hist=[];L.seqOn=false;L.palKey='';L.G=geom(L);
+  if(shift){L.dx=shift.dx;L.dy=shift.dy}else resetPos(L);
+  tick=0;update();setPlay(true);
+}
+function resetPos(L){
+  if(L===L1||!L1.G||!L.G){L.dx=0;L.dy=0;return}
+  L.dx=L1.dx+Math.round((L1.G.fw-L.G.fw)/2);L.dy=L1.dy+L1.G.fh-L.G.fh;
+}
+function load(file,n){
+  if(!file||!file.type.startsWith('image/'))return;
+  const r=new FileReader();r.onload=e=>{const i=new Image();i.onload=()=>{const s=Math.min(i.width,i.height);ask(i,Math.max(1,Math.round(i.width/s)),Math.max(1,Math.round(i.height/s)),n)};i.src=e.target.result};r.readAsDataURL(file);
+}
+function ask(i,c,r,n){pend=i;pendN=n;$('askT').textContent=`How is sheet ${n} split?`;$('aCols').value=c;$('aRows').value=r;$('ask').classList.add('open');drawAsk();$('aCols').focus();$('aCols').select()}
+function drawAsk(){
+  const i=pend,cv=$('askPrev'),k=Math.min(1,1200/Math.max(i.width,i.height));cv.width=Math.round(i.width*k);cv.height=Math.round(i.height*k);
+  const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(i,0,0,cv.width,cv.height);
+  const c=Math.max(1,parseInt($('aCols').value)||1),r=Math.max(1,parseInt($('aRows').value)||1);
+  x.strokeStyle='#e2553b';x.lineWidth=Math.max(1,cv.width/400);
+  for(let a=1;a<c;a++){const p=Math.round(a*cv.width/c)+.5;x.beginPath();x.moveTo(p,0);x.lineTo(p,cv.height);x.stroke()}
+  for(let a=1;a<r;a++){const p=Math.round(a*cv.height/r)+.5;x.beginPath();x.moveTo(0,p);x.lineTo(cv.width,p);x.stroke()}
+  const fw=i.width/c,fh=i.height/r;
+  $('askInfo').textContent=`Image ${i.width}×${i.height} px → ${c*r} frames of ${+fw.toFixed(2)}×${+fh.toFixed(2)} px`+(fw%1||fh%1?' (not a whole number — check your counts)':'');
+}
+function makeSample(done){
+  const c=document.createElement('canvas');c.width=256;c.height=32;const x=c.getContext('2d');
+  for(let f=0;f<8;f++){
+    const t=f/8,h=Math.abs(Math.sin(t*Math.PI)),lift=Math.round(h*10),sq=1-h;
+    const rx=10+sq*4,ry=8-sq*2.5+h*1.5,cx=f*32+16,cy=30-ry-lift;
+    for(let py=0;py<32;py++)for(let px=0;px<32;px++){const dx=(f*32+px+.5-cx)/rx,dy=(py+.5-cy)/ry,d=dx*dx+dy*dy;
+      if(d<=1){x.fillStyle=d>.72?'#2d7a3a':(dy<-.35&&dx<-.1?'#b9f2a0':'#5cc04f');x.fillRect(f*32+px,py,1,1)}}
+    x.fillStyle='#14281a';const ey=Math.round(cy-1);x.fillRect(Math.round(cx-4),ey,2,3);x.fillRect(Math.round(cx+2),ey,2,3);
+    x.fillStyle='rgba(0,0,0,.25)';const sw=Math.round(9-h*4);x.fillRect(Math.round(cx-sw),31,sw*2,1);
+  }
+  const i=new Image();i.onload=()=>{setImg(L1,i,8,1,{dx:0,dy:0});if(done)done()};i.src=c.toDataURL();
+}
+function makePuff(){
+  // placeholder air puff sized to sheet 1's frame and timed to its playing frames
+  const G=L1.G||{fw:32,fh:32},n=Math.max(4,L1.G?list(L1).length:8),sc=Math.max(.5,G.fw/32),W=Math.max(16,Math.round(G.fw*1.5)),H=Math.max(8,Math.round(G.fh/2));
+  const c=document.createElement('canvas');c.width=W*n;c.height=H;const x=c.getContext('2d');
+  const blob=(f,cx,cy,rad,a)=>{for(let py=0;py<H;py++)for(let px=0;px<W;px++){const d=Math.hypot(f*W+px+.5-cx,(py+.5-cy)*1.3);
+    if(d<=rad){x.fillStyle=d>rad-1.2*sc?`rgba(150,160,170,${a})`:`rgba(240,244,248,${a})`;x.fillRect(f*W+px,py,1,1)}}};
+  const steps=Math.min(4,n);
+  for(let f=0;f<steps;f++){const t=f/(steps-1||1),a=.95-t*.65,sp=(6+t*15)*sc,rad=(3+t*4.8)*sc,cy=H*.7-t*2.4*sc;
+    for(const side of[-1,1]){const cx=f*W+W/2+side*sp;blob(f,cx,cy,rad,a);blob(f,cx-side*rad*.9,cy+sc,rad*.7,a)}}
+  const i=new Image();i.onload=()=>setImg(L2,i,n,1,{dx:L1.dx+Math.round((G.fw-W)/2),dy:L1.dy+G.fh-Math.round(H*.6)});i.src=c.toDataURL();
+}
+
+// ---------- playback ----------
+function step(d){tick+=d;if($('mode').value==='once')tick=Math.max(0,tick);draw()}
+function setPlay(p){
+  if(p&&$('mode').value==='once'&&loaded().length&&ended())tick=0;
+  playing=p;for(const b of document.querySelectorAll('.pl')){b.textContent=p?'Pause':'Play';b.classList.toggle('on',p)}
+}
+function loop(t){
+  const dt=Math.min(250,t-(last||t));last=t;
+  if(playing&&loaded().length){acc+=dt;const ms=1000/+$('fps').value;
+    while(acc>=ms){acc-=ms;if($('mode').value==='once'&&ended()){setPlay(false);acc=0;break}step(1)}}
+  requestAnimationFrame(loop);
+}
+
+// ---------- shifting ----------
+function syncShift(){
+  const L=LS[tgt-1];for(const b of $('tg').children)b.classList.toggle('on',+b.dataset.n===tgt);
+  if(document.activeElement!==$('sx'))$('sx').value=L.dx;if(document.activeElement!==$('sy'))$('sy').value=L.dy;
+  $('op').value=L.op;$('opv').textContent=L.op+'%';
+}
+function move(L,dx,dy){L.dx=dx;L.dy=dy;update()}
+
+// ---------- settings ----------
+const keep=['fps','zoom','mode','bgsel'];
+function save(){try{const o={};keep.forEach(k=>o[k]=$(k).value);localStorage.setItem('sst3',JSON.stringify(o))}catch(e){}}
+function restore(){try{const o=JSON.parse(localStorage.getItem('sst3')||'{}');keep.forEach(k=>{if(o[k]!=null)$(k).value=o[k]})}catch(e){}}
+
+// ---------- events ----------
+keep.forEach(k=>$(k).addEventListener('input',()=>{acc=0;update()}));
+document.addEventListener('click',e=>{const b=e.target.closest('.cb');if(!b)return;const a=b.dataset.a;
+  if(a==='play')setPlay(!playing);else{setPlay(false);step(a==='fwd'?1:-1)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b){pendN=+b.dataset.open;$('file').click()}});
+$('file').onchange=e=>{load(e.target.files[0],pendN);e.target.value=''};
+let cfmFn=null;
+function confirmDo(L,title,msg,yes,fn){
+  if(!L.img){fn();return}
+  cfmFn=fn;$('cfmT').textContent=title;$('cfmMsg').textContent=msg;$('cfmYes').textContent=yes;$('cfm').style.display='grid';$('cfmNo').focus();
+}
+const cfmClose=()=>{$('cfm').style.display='none';cfmFn=null};
+$('cfmNo').onclick=cfmClose;
+$('cfmYes').onclick=()=>{const f=cfmFn;cfmClose();if(f)f()};
+$('cfm').addEventListener('keydown',e=>{if(e.key==='Escape')cfmClose()});
+$('sample').onclick=()=>confirmDo(L1,'Replace sheet 1?','Sheet 1 already has a sprite sheet. Loading the sample will replace it, along with its slicing and sequence.','Replace',()=>makeSample());
+$('puff').onclick=()=>confirmDo(L2,'Replace sheet 2?','Sheet 2 already has a sprite sheet. Loading the sample will replace it, along with its slicing and sequence.','Replace',makePuff);
+$('rem2').onclick=()=>confirmDo(L2,'Remove sheet 2?','This removes the sprite sheet you are using in sheet 2, along with its slicing and sequence.','Remove',()=>{L2.img=null;L2.seq=[];L2.seqOn=false;comb=false;document.body.classList.add('one');update()});
+$('add2').onclick=()=>{document.body.classList.remove('one');update();$('st2').scrollIntoView({behavior:'smooth',block:'center'})};
+$('comb').onclick=()=>{comb=true;update()};
+$('sep').onclick=()=>{comb=false;update()};
+$('flip').onclick=()=>{flip=!flip;$('flip').classList.toggle('on',flip);draw()};
+$('onion').onclick=()=>{onion=!onion;$('onion').classList.toggle('on',onion);draw()};
+$('aCols').oninput=$('aRows').oninput=drawAsk;
+$('askForm').onsubmit=e=>{e.preventDefault();const c=Math.max(1,parseInt($('aCols').value)||1),r=Math.max(1,parseInt($('aRows').value)||1);
+  $('ask').classList.remove('open');const L=LS[pendN-1];setImg(L,pend,c,r);pend=null};
+$('askNo').onclick=()=>{$('ask').classList.remove('open');pend=null};
+$('ask').addEventListener('keydown',e=>{if(e.key==='Escape')$('askNo').click()});
+
+// shifting
+$('tg').onclick=e=>{const b=e.target.closest('button');if(b){tgt=+b.dataset.n;syncShift();draw()}};
+$('sx').oninput=()=>{const L=LS[tgt-1];move(L,parseInt($('sx').value)||0,L.dy)};
+$('sy').oninput=()=>{const L=LS[tgt-1];move(L,L.dx,parseInt($('sy').value)||0)};
+for(const[id,ax,ay]of[['nu',0,-1],['nd',0,1],['nl',-1,0],['nr',1,0]])$(id).onclick=e=>{const L=LS[tgt-1],m=e.shiftKey?5:1;move(L,L.dx+ax*m,L.dy+ay*m)};
+$('nr0').onclick=()=>{const L=LS[tgt-1];if(L.img){resetPos(L);update()}};
+$('op').oninput=()=>{LS[tgt-1].op=+$('op').value;$('opv').textContent=$('op').value+'%';draw()};
+$('top').oninput=draw;
+const cv3=$('cv3');
+cv3.addEventListener('pointerdown',e=>{const L=LS[tgt-1];if(!L.img)return;e.preventDefault();drag={x:e.clientX,y:e.clientY,dx:L.dx,dy:L.dy,k:box().w/cv3.getBoundingClientRect().width};cv3.setPointerCapture(e.pointerId)});
+cv3.addEventListener('pointermove',e=>{if(!drag)return;const L=LS[tgt-1],nx=drag.dx+Math.round((e.clientX-drag.x)*drag.k*(flip?-1:1)),ny=drag.dy+Math.round((e.clientY-drag.y)*drag.k);if(nx!==L.dx||ny!==L.dy)move(L,nx,ny)});
+cv3.addEventListener('pointerup',()=>drag=null);cv3.addEventListener('pointercancel',()=>drag=null);
+
+// per-sheet panels
+for(const L of LS){
+  const n=L.n;
+  for(const k of['slice','cols','rows','fw','fh','ox','oy','gx','gy','r0','r1','delay'])$(k+n).addEventListener('input',()=>{if(L.img)update()});
+  $('sz'+n).oninput=()=>{if(L.img)drawSheet(L)};
+  $('all'+n).onclick=()=>{if(!L.img)return;$('r0'+n).value=0;$('r1'+n).value=L.G.total-1;update()};
+  $('rowb'+n).onclick=()=>{if(!L.img)return;const r=Math.floor(at(L).k/L.G.cols);$('r0'+n).value=r*L.G.cols;$('r1'+n).value=r*L.G.cols+L.G.cols-1;update()};
+  $('sh'+n).addEventListener('click',e=>{
+    if(!L.img)return;const G=L.G,b=e.currentTarget.getBoundingClientRect(),px=(e.clientX-b.left)*G.W/b.width,py=(e.clientY-b.top)*G.H/b.height;
+    const c=Math.floor((px-G.ox)/(G.fw+G.gx)),r=Math.floor((py-G.oy)/(G.fh+G.gy));if(c<0||r<0||c>=G.cols||r>=G.rows)return;const k=r*G.cols+c;
+    if(L.seqOn){setSeq(L,[...L.seq,k]);return}
+    if(e.shiftKey){$('r1'+n).value=k;if(k<G.r0)$('r0'+n).value=k}else{$('r0'+n).value=k;if(k>G.r1)$('r1'+n).value=k}update();
+  });
+  const pal=$('pal'+n),sq=$('seq'+n);
+  $('pf'+n).onclick=()=>{if(L.img){L.seqOn=false;acc=0;update();setPlay(true)}};
+  $('ps'+n).onclick=()=>{if(L.img&&L.seq.length){L.seqOn=true;acc=0;update();setPlay(true)}};
+  pal.addEventListener('click',e=>{const t=e.target.closest('.th');if(t&&L.img)setSeq(L,[...L.seq,+t.dataset.k])});
+  sq.addEventListener('click',e=>{const x=e.target.closest('.x');if(x){const i=+x.closest('.th').dataset.i;setSeq(L,L.seq.filter((_,j)=>j!==i))}});
+  for(const[el,kind]of[[pal,'p'],[sq,'s']])el.addEventListener('dragstart',e=>{const t=e.target.closest('.th');if(!t)return;
+    e.dataTransfer.setData('text/x-frame',`${n}:${kind}:${kind==='p'?t.dataset.k:t.dataset.i}`);e.dataTransfer.effectAllowed='copyMove'});
+  const parse=e=>{const d=e.dataTransfer.getData('text/x-frame').split(':');return+d[0]===n?{kind:d[1],v:+d[2]}:null};
+  sq.addEventListener('dragover',e=>{if(!e.dataTransfer.types.includes('text/x-frame'))return;e.preventDefault();clearIns(sq);const i=insIdx(sq,e),kids=sq.children;if(i<kids.length)kids[i].classList.add('ins');else sq.classList.add('ins-end')});
+  sq.addEventListener('dragleave',e=>{if(!sq.contains(e.relatedTarget))clearIns(sq)});
+  sq.addEventListener('drop',e=>{const d=parse(e);clearIns(sq);if(!d)return;e.preventDefault();e.stopPropagation();let i=insIdx(sq,e);const a=L.seq.slice();
+    if(d.kind==='p')a.splice(i,0,d.v);else{const[k]=a.splice(d.v,1);if(d.v<i)i--;a.splice(i,0,k)}setSeq(L,a)});
+  pal.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/x-frame'))e.preventDefault()});
+  pal.addEventListener('drop',e=>{const d=parse(e);if(!d)return;e.preventDefault();e.stopPropagation();if(d.kind==='s')setSeq(L,L.seq.filter((_,j)=>j!==d.v))});
+  $('sn'+n).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+  $('sn'+n).addEventListener('change',()=>{if(!L.img)return;setSeq(L,($('sn'+n).value.match(/\d+/g)||[]).map(Number).filter(k=>k<L.G.total))});
+  $('su'+n).onclick=()=>{if(L.hist.length){L.seq=L.hist.pop();if(!L.seq.length)L.seqOn=false;update()}};
+  $('sr'+n).onclick=()=>{if(!L.img)return;const was=L.seqOn;L.seqOn=false;const r=list(L);L.seqOn=was;setSeq(L,[...L.seq,...r])};
+  $('sv'+n).onclick=()=>{if(L.seq.length)setSeq(L,L.seq.slice().reverse())};
+  $('sp'+n).onclick=()=>{if(L.seq.length>2)setSeq(L,[...L.seq,...L.seq.slice(1,-1).reverse()])};
+  $('sc'+n).onclick=()=>{if(L.seq.length)setSeq(L,[])};
+}
+
+// file drag and drop: dropping on anything belonging to sheet 2 loads sheet 2, otherwise sheet 1
+let dc=0;const isF=e=>e.dataTransfer&&e.dataTransfer.types.includes('Files');
+const dropN=e=>{const host=e.target.closest&&e.target.closest('[data-layer]');return host?+host.dataset.layer:(!document.body.classList.contains('one')&&L1.img&&!L2.img?2:1)};
+const endDrag=()=>{dc=0;delete document.body.dataset.drop};
+addEventListener('dragenter',e=>{if(!isF(e))return;e.preventDefault();dc++});
+addEventListener('dragleave',e=>{if(!isF(e))return;if(--dc<=0)endDrag()});
+addEventListener('dragover',e=>{if(!isF(e))return;e.preventDefault();const n=String(dropN(e));if(document.body.dataset.drop!==n)document.body.dataset.drop=n});
+addEventListener('drop',e=>{if(!isF(e))return;e.preventDefault();const n=dropN(e);endDrag();load(e.dataTransfer.files[0],n)});
+addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])][0];if(f)load(f,1)});
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select')||pend||cfmFn)return;
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('su'+lastL.n).click();return}
+  if(e.code==='Space'){e.preventDefault();setPlay(!playing)}
+  else if(e.key==='ArrowRight'){setPlay(false);step(1)}
+  else if(e.key==='ArrowLeft'){setPlay(false);step(-1)}
+});
+let rt;const ro=new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(update,60)});
+for(const id of['st1','st2','st3','sb1','sb2'])ro.observe($(id));
+
+// theme
+const root=document.documentElement;
+function theme(t){root.dataset.theme=t;for(const b of $('theme').children)b.classList.toggle('on',b.dataset.t===t);try{localStorage.setItem('sst-theme',t)}catch(e){}}
+$('theme').onclick=e=>{const b=e.target.closest('button');if(b)theme(b.dataset.t)};
+{let t=null;try{t=localStorage.getItem('sst-theme')}catch(e){}theme(t||root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}
+
+restore();update();makeSample();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
