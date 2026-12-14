@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sprite sheet tester</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23e2553b%22/%3E%3Cg%20fill%3D%22%23fff%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%2219.33%22%20y%3D%226%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%2212.67%22%20y%3D%2212.67%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%226%22%20y%3D%2219.33%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%2219.33%22%20y%3D%2219.33%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3C/g%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2220%22%20height%3D%2220%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22/%3E%3C/svg%3E">
-<meta name="claude:search" content="A browser tool for testing sprite sheet animations. Load a sprite sheet, optionally add a second one to view side by side, slice each by rows and columns or frame size, and play them in sync with FPS, loop, ping-pong, zoom, onion skin and flip controls. A Combine button layers both sheets in one preview where either can be shifted into place, and each sheet has a sheet view and a drag-and-drop sequence editor for a custom frame order. Similar to online sprite animation previewers.">
+<meta name="claude:search" content="A browser tool for testing sprite sheet animations. Load a sprite sheet, optionally add a second one to view side by side, slice each by rows and columns or frame size, and play them in sync with FPS, loop, ping-pong, zoom, onion skin and flip controls. A Combine button layers both sheets in one preview where either can be shifted into place, and each sheet has a sheet view and a drag-and-drop sequence editor for a custom frame order. Animations export as GIF or PNG sprite sheets, work is saved automatically, and frame grids can be auto-detected. Similar to online sprite animation previewers.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -51,8 +51,16 @@ header h1{font-size:clamp(32px,5vw,46px)}header h1 b{color:var(--acc)}
 </style>
 <header><div class="wrap">
   <h1>Sprite sheet <b>tester</b></h1>
-  <div class="seg" id="theme" role="group" aria-label="Theme"><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  <div class="bar" style="margin:0">
+    <button class="pri" id="exOpen">Export</button>
+    <button id="pSave" title="Download this project as a file">Save project</button>
+    <button id="pOpen" title="Open a saved project file">Open project</button>
+    <button id="pNew" title="Start over with the sample">New</button>
+    <div class="seg" id="theme" role="group" aria-label="Theme"><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  </div>
+  <input type="file" id="pFile" accept=".json,application/json" hidden>
 </div></header>
+<div class="wrap"><div id="toast" class="note" style="min-height:0;margin:0 0 4px" aria-live="polite"></div></div>
 
 <section class="wrap"><div class="card tools">
   <label>FPS <span id="fpsv"></span><input type="range" id="fps" min="1" max="60" value="10"></label>
@@ -147,7 +155,7 @@ body:not(.one) #add2{display:none}
 <section class="wrap duo" id="slicing"></section>
 <section class="wrap stack" id="lower" style="padding-bottom:24px"></section>
 
-<footer class="wrap" style="padding:8px 16px 32px;text-align:center;font-size:14px;color:var(--mute)">Images stay in your browser · Space play/pause, ← → step · v1.0</footer>
+<footer class="wrap" style="padding:8px 16px 32px;text-align:center;font-size:14px;color:var(--mute)">Images stay in your browser and are saved there automatically · Space play/pause, ← → step · v1.0</footer>
 
 <style>
 #ask{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);padding:16px;z-index:9}
@@ -162,6 +170,7 @@ body:not(.one) #add2{display:none}
     <label>Columns<input type="number" id="aCols" min="1" value="1"></label>
     <label>Rows<input type="number" id="aRows" min="1" value="1"></label>
   </div>
+  <div class="info" id="askDet" style="color:var(--acc)"></div>
   <div class="info" id="askInfo"></div>
   <div class="bar"><span class="grow"></span><button type="button" id="askNo">Cancel</button><button class="pri" type="submit">Start animation</button></div>
 </form></div>
@@ -169,6 +178,28 @@ body:not(.one) #add2{display:none}
   <h2 id="cfmT" style="font-size:22px">Replace this sprite sheet?</h2>
   <p class="note" id="cfmMsg" style="font-size:15px"></p>
   <div class="bar"><span class="grow"></span><button id="cfmNo">Cancel</button><button class="pri" id="cfmYes">Replace</button></div>
+</div></div>
+<style>
+#exp{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);padding:16px;z-index:9}
+#exp.open{display:grid}
+#exp .card{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto}
+#exBox{display:grid;place-items:center;min-height:140px;max-height:42vh;overflow:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px;background:repeating-conic-gradient(var(--ck1) 0 25%,var(--ck2) 0 50%) 0 0/16px 16px;padding:10px}
+#exImg{image-rendering:pixelated;max-width:100%;display:block}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;font-weight:700;text-decoration:none;background:var(--acc);color:#fff}
+a.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+</style>
+<div id="exp" role="dialog" aria-modal="true" aria-labelledby="exT"><div class="card">
+  <div class="hd"><h2 id="exT">Export</h2><button id="exClose">Close</button></div>
+  <div class="row">
+    <label>What<select id="exWhat"><option value="1">Sheet 1</option><option value="2">Sheet 2</option><option value="c">Combined</option></select></label>
+    <label>Format<select id="exFmt"><option value="gif">GIF animation</option><option value="png">PNG sprite sheet</option></select></label>
+    <label>Scale<select id="exScale"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
+    <label id="exColsL">Frames per row<input type="number" id="exCols" min="0" value="0" title="0 = all in one row"></label>
+  </div>
+  <div id="exBox"><img id="exImg" alt="Export preview"></div>
+  <div class="info" id="exInfo"></div>
+  <p class="note">Exports use the current FPS, playback mode, sequence, flip and (for Combined) shift, layer order and opacity. If the download doesn't start, right-click the preview and choose "Save image as".</p>
+  <div class="bar"><span class="grow"></span><a class="btn" id="exDl" download>Download</a></div>
 </div></div>
 <input type="file" id="file" accept="image/*" hidden>
 
@@ -186,7 +217,7 @@ $('slicing').innerHTML=N.map(n=>`
   <div class="row" id="si${n}" hidden><label>Frame width<input type="number" id="fw${n}" min="1" value="32"></label><label>Frame height<input type="number" id="fh${n}" min="1" value="32"></label></div>
   <div class="row"><label>Offset X<input type="number" id="ox${n}" min="0" value="0"></label><label>Offset Y<input type="number" id="oy${n}" min="0" value="0"></label><label>Gap X<input type="number" id="gx${n}" min="0" value="0"></label><label>Gap Y<input type="number" id="gy${n}" min="0" value="0"></label></div>
   <div class="row"><label>First frame<input type="number" id="r0${n}" min="0" value="0"></label><label>Last frame<input type="number" id="r1${n}" min="0" value="0"></label><label>Frame delay<input type="number" id="delay${n}" value="0" title="Start this sheet this many frames later"></label></div>
-  <div class="bar"><button id="all${n}">Use all frames</button><button id="rowb${n}">Use current row</button></div>
+  <div class="bar"><button id="det${n}" title="Find columns and rows from the transparent gaps">Auto-detect</button><button id="all${n}">Use all frames</button><button id="rowb${n}">Use current row</button></div>
   <div class="warn" id="warn${n}"></div>
 </article>`).join('');
 
@@ -340,9 +371,9 @@ function resetPos(L){
 }
 function load(file,n){
   if(!file||!file.type.startsWith('image/'))return;
-  const r=new FileReader();r.onload=e=>{const i=new Image();i.onload=()=>{const s=Math.min(i.width,i.height);ask(i,Math.max(1,Math.round(i.width/s)),Math.max(1,Math.round(i.height/s)),n)};i.src=e.target.result};r.readAsDataURL(file);
+  const r=new FileReader();r.onload=e=>{const i=new Image();i.onload=()=>{const d=detect(i);ask(i,d.cols,d.rows,n,d.ok)};i.src=e.target.result};r.readAsDataURL(file);
 }
-function ask(i,c,r,n){pend=i;pendN=n;$('askT').textContent=`How is sheet ${n} split?`;$('aCols').value=c;$('aRows').value=r;$('ask').classList.add('open');drawAsk();$('aCols').focus();$('aCols').select()}
+function ask(i,c,r,n,ok){pend=i;pendN=n;$('askDet').textContent=ok?`Auto-detected ${c} × ${r} from the gaps between frames — change it if it's wrong.`:'Couldn\'t find clear gaps between frames, so this is a guess — check the counts.';$('askT').textContent=`How is sheet ${n} split?`;$('aCols').value=c;$('aRows').value=r;$('ask').classList.add('open');drawAsk();$('aCols').focus();$('aCols').select()}
 function drawAsk(){
   const i=pend,cv=$('askPrev'),k=Math.min(1,1200/Math.max(i.width,i.height));cv.width=Math.round(i.width*k);cv.height=Math.round(i.height*k);
   const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(i,0,0,cv.width,cv.height);
@@ -377,6 +408,135 @@ function makePuff(){
   const i=new Image();i.onload=()=>setImg(L2,i,n,1,{dx:L1.dx+Math.round((G.fw-W)/2),dy:L1.dy+G.fh-Math.round(H*.6)});i.src=c.toDataURL();
 }
 
+// ---------- auto-detect ----------
+function detect(img){
+  const W=img.width,H=img.height,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0);
+  const d=x.getImageData(0,0,W,H).data,colE=new Uint8Array(W).fill(1),rowE=new Uint8Array(H).fill(1);
+  const kr=d[0],kg=d[1],kb=d[2],key=d[3]>=250; // opaque corner = background colour
+  for(let y=0;y<H;y++)for(let px=0;px<W;px++){const i=(y*W+px)*4;
+    const empty=d[i+3]<8||(key&&d[i]===kr&&d[i+1]===kg&&d[i+2]===kb);if(!empty){colE[px]=0;rowE[y]=0}}
+  // count content runs, treating gaps of 2px or less (e.g. a detached shadow) as part of the same sprite
+  const runs=a=>{let n=0,gap=Infinity;for(let i=0;i<a.length;i++){if(a[i]){gap++;continue}if(gap>2)n++;gap=0}return n};
+  const pick=(len,e)=>{const r=runs(e);if(!r)return null;
+    for(let c=Math.max(1,r);c<=Math.min(len,256);c++){if(len%c)continue;const w=len/c;let ok=true;
+      for(let k=1;k<c&&ok;k++){const b=k*w;if(!e[b-1]&&!e[b])ok=false}if(ok)return c}return null};
+  const cols=pick(W,colE),rows=pick(H,rowE);
+  if(cols&&rows)return{cols,rows,ok:true};
+  const s=Math.min(W,H);return{cols:cols||Math.max(1,Math.round(W/s)),rows:rows||Math.max(1,Math.round(H/s)),ok:false};
+}
+
+// ---------- export ----------
+const gcd=(a,b)=>b?gcd(b,a%b):a,lcm=(a,b)=>a/gcd(a,b)*b;
+function exportFrames(what,fmt){
+  const combo=what==='c',top=+$('top').value,m=$('mode').value;
+  let ls=combo?loaded():[LS[+what-1]];if(combo&&top===1)ls=[L2,L1].filter(L=>L.img);
+  const b=combo?box():{x0:0,y0:0,w:ls[0].G.fw,h:ls[0].G.fh};
+  let descs,capped=false;
+  if(fmt==='png'&&!combo)descs=list(ls[0]).map(k=>[[ls[0],k]]);
+  else{
+    let T;const per=L=>{const n=list(L).length;return m==='pingpong'?Math.max(1,2*n-2):n};
+    if(m==='once')T=Math.max(...ls.map(L=>list(L).length+Math.max(0,L.G.delay)));else T=ls.map(per).reduce(lcm);
+    if(T>600){T=600;capped=true}
+    descs=Array.from({length:T},(_,t)=>ls.map(L=>[L,at(L,t).k]));
+  }
+  const base=document.createElement('canvas');base.width=b.w;base.height=b.h;const c=base.getContext('2d');
+  const render=desc=>{c.clearRect(0,0,b.w,b.h);c.save();if(flip){c.translate(b.w,0);c.scale(-1,1)}
+    for(const[L,k]of desc)frame(c,L,k,combo?L.dx-b.x0:0,combo?L.dy-b.y0:0,1,combo?L.op/100:1);c.restore();return base};
+  return{w:b.w,h:b.h,descs,render,capped,once:m==='once'};
+}
+function gifEncode(frames,w,h,delayCs,loop){
+  // frames: array of RGBA Uint8ClampedArray (w*h*4). Index 0 = transparent.
+  const map=new Map(),pal=[[0,0,0]];
+  for(const f of frames){for(let i=0;i<f.length;i+=4)if(f[i+3]>=128){const k=(f[i]<<16)|(f[i+1]<<8)|f[i+2];if(!map.has(k)){if(pal.length>=256){map.clear();pal.length=0;break}map.set(k,pal.length);pal.push([f[i],f[i+1],f[i+2]])}}if(!pal.length)break}
+  let quant=false;
+  if(!pal.length){quant=true;pal.push([0,0,0]);for(let r=0;r<6;r++)for(let g=0;g<7;g++)for(let b=0;b<6;b++)pal.push([r*51,Math.round(g*42.5),b*51])}
+  const idx=(r,g,b)=>quant?1+Math.round(r/51)*42+Math.round(g/42.5)*6+Math.round(b/51):map.get((r<<16)|(g<<8)|b);
+  let bits=1;while((1<<bits)<pal.length)bits++;const psize=1<<bits;
+  const out=[];const w16=v=>out.push(v&255,(v>>8)&255);const str=t=>{for(const ch of t)out.push(ch.charCodeAt(0))};
+  str('GIF89a');w16(w);w16(h);out.push(0x80|((bits-1)<<4)|(bits-1),0,0);
+  for(let i=0;i<psize;i++){const p=pal[i]||[0,0,0];out.push(p[0],p[1],p[2])}
+  if(loop){out.push(0x21,0xff,11);str('NETSCAPE2.0');out.push(3,1,0,0,0)}
+  const minSize=Math.max(2,bits);
+  for(const f of frames){
+    out.push(0x21,0xf9,4,(2<<2)|1);w16(delayCs);out.push(0,0);
+    out.push(0x2c);w16(0);w16(0);w16(w);w16(h);out.push(0);
+    const ind=new Uint8Array(w*h);for(let i=0,j=0;j<ind.length;i+=4,j++)ind[j]=f[i+3]<128?0:idx(f[i],f[i+1],f[i+2]);
+    out.push(minSize);const data=lzw(ind,minSize);for(let i=0;i<data.length;i+=255){const n=Math.min(255,data.length-i);out.push(n);for(let k=0;k<n;k++)out.push(data[i+k])}out.push(0);
+  }
+  out.push(0x3b);return new Uint8Array(out);
+}
+function lzw(ind,minSize){
+  const clear=1<<minSize,eoi=clear+1,out=[];let size=minSize+1,next=eoi+1,dict=new Map(),cur=0,nb=0;
+  const emit=c=>{cur|=c<<nb;nb+=size;while(nb>=8){out.push(cur&255);cur>>>=8;nb-=8}};
+  emit(clear);let pre=ind[0];
+  for(let i=1;i<ind.length;i++){const k=ind[i],key=pre*256+k,v=dict.get(key);
+    if(v!==undefined){pre=v;continue}
+    emit(pre);
+    if(next===4096){emit(clear);dict=new Map();next=eoi+1;size=minSize+1}
+    else{if(next>=(1<<size))size++;dict.set(key,next++)}
+    pre=k}
+  emit(pre);emit(eoi);if(nb>0)out.push(cur&255);return out;
+}
+let exUrl=null,exTimer=0;
+function openExport(){
+  if(!loaded().length)return;
+  const o=$('exWhat').options;o[1].disabled=!L2.img;o[2].disabled=!(L1.img&&L2.img);
+  let v=$('exWhat').value;if(comb&&!o[2].disabled)v='c';if(o[{1:0,2:1,c:2}[v]].disabled)v='1';$('exWhat').value=v;
+  $('exp').classList.add('open');setPlay(false);makeExport();
+}
+function makeExport(){
+  clearTimeout(exTimer);$('exInfo').textContent='Working…';$('exDl').setAttribute('aria-disabled','true');
+  exTimer=setTimeout(()=>{
+    const what=$('exWhat').value,fmt=$('exFmt').value,sc=+$('exScale').value,E=exportFrames(what,fmt),W=E.w*sc,H=E.h*sc,n=E.descs.length;
+    $('exColsL').hidden=fmt!=='png';
+    const big=document.createElement('canvas'),bx=big.getContext('2d');bx.imageSmoothingEnabled=false;
+    const name=(what==='c'?'combined':'sheet'+what);let blobP;
+    if(fmt==='gif'){
+      big.width=W;big.height=H;const frames=E.descs.map(d=>{bx.clearRect(0,0,W,H);bx.drawImage(E.render(d),0,0,W,H);return bx.getImageData(0,0,W,H).data});
+      const bytes=gifEncode(frames,W,H,Math.max(2,Math.round(100/+$('fps').value)),!E.once);
+      blobP=Promise.resolve(new Blob([bytes],{type:'image/gif'}));name_=name+'.gif';
+    }else{
+      const per=Math.max(1,+$('exCols').value||n),rows=Math.ceil(n/per);big.width=W*Math.min(per,n);big.height=H*rows;
+      E.descs.forEach((d,i)=>bx.drawImage(E.render(d),(i%per)*W,Math.floor(i/per)*H,W,H));
+      blobP=new Promise(res=>big.toBlob(res,'image/png'));name_=name+'-sheet.png';
+    }
+    const nm=name_;
+    blobP.then(blob=>{
+      if(exUrl)URL.revokeObjectURL(exUrl);exUrl=URL.createObjectURL(blob);const im=$('exImg');im.onload=()=>{const k=Math.min(($('exBox').clientWidth-24)/im.naturalWidth,260/im.naturalHeight),z=k>=1?Math.floor(k):k;im.style.width=Math.round(im.naturalWidth*z)+'px'};im.src=exUrl;
+      const dl=$('exDl');dl.href=exUrl;dl.download=nm;dl.removeAttribute('aria-disabled');
+      $('exInfo').textContent=`${nm} · ${fmt==='gif'?W+'×'+H:big.width+'×'+big.height} px · ${n} frame${n>1?'s':''} · ${(blob.size/1024).toFixed(1)} KB`+(E.capped?' · capped at 600 frames':'');
+    });
+  },30);
+}
+let name_='';
+
+// ---------- project save / restore ----------
+const SF=['slice','cols','rows','fw','fh','ox','oy','gx','gy','r0','r1','delay'];
+function project(){
+  return{app:'sprite-sheet-tester',v:1,dual:!document.body.classList.contains('one'),comb,tgt,top:$('top').value,flip,onion,
+    settings:Object.fromEntries(keep.map(k=>[k,$(k).value])),
+    layers:LS.map(L=>L.img?{src:L.img.src,inputs:Object.fromEntries(SF.map(k=>[k,$(k+L.n).value])),sz:$('sz'+L.n).value,seq:L.seq,seqOn:L.seqOn,dx:L.dx,dy:L.dy,op:L.op}:null)};
+}
+function applyProject(p){
+  if(!p||p.app!=='sprite-sheet-tester'||!Array.isArray(p.layers))return Promise.reject(new Error('not a project'));
+  return Promise.all(p.layers.map(l=>l?new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=l.src}):null)).then(imgs=>{
+    LS.forEach((L,j)=>{const l=p.layers[j];L.hist=[];L.palKey='';
+      if(!l){L.img=null;L.seq=[];L.seqOn=false;return}
+      L.img=imgs[j];for(const k of SF)if(l.inputs[k]!=null)$(k+L.n).value=l.inputs[k];$('sz'+L.n).value=l.sz||'0';
+      L.seq=(l.seq||[]).map(Number);L.seqOn=!!l.seqOn;L.dx=l.dx|0;L.dy=l.dy|0;L.op=l.op||100;L.G=geom(L)});
+    for(const k of keep)if(p.settings&&p.settings[k]!=null)$(k).value=p.settings[k];
+    document.body.classList.toggle('one',!(p.dual||L2.img));comb=!!p.comb&&!!L2.img;tgt=p.tgt===1?1:2;$('top').value=p.top==='1'?'1':'2';
+    flip=!!p.flip;onion=!!p.onion;$('flip').classList.toggle('on',flip);$('onion').classList.toggle('on',onion);
+    tick=0;update();setPlay(true);
+  });
+}
+const idb=(mode,fn)=>new Promise((res,rej)=>{let q;try{q=indexedDB.open('sprite-sheet-tester',1)}catch(e){rej(e);return}
+  q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onerror=()=>rej(q.error);
+  q.onsuccess=()=>{try{const t=q.result.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)}catch(e){rej(e)}}});
+let saveT=0,ready=false;
+function autosave(){if(!ready)return;clearTimeout(saveT);saveT=setTimeout(()=>idb('readwrite',s=>s.put(project(),'project')).catch(()=>{}),400)}
+function toast(t){$('toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',4000)}
+
 // ---------- playback ----------
 function step(d){tick+=d;if($('mode').value==='once')tick=Math.max(0,tick);draw()}
 function setPlay(p){
@@ -400,7 +560,7 @@ function move(L,dx,dy){L.dx=dx;L.dy=dy;update()}
 
 // ---------- settings ----------
 const keep=['fps','zoom','mode','bgsel'];
-function save(){try{const o={};keep.forEach(k=>o[k]=$(k).value);localStorage.setItem('sst3',JSON.stringify(o))}catch(e){}}
+function save(){autosave();try{const o={};keep.forEach(k=>o[k]=$(k).value);localStorage.setItem('sst3',JSON.stringify(o))}catch(e){}}
 function restore(){try{const o=JSON.parse(localStorage.getItem('sst3')||'{}');keep.forEach(k=>{if(o[k]!=null)$(k).value=o[k]})}catch(e){}}
 
 // ---------- events ----------
@@ -424,8 +584,8 @@ $('rem2').onclick=()=>confirmDo(L2,'Remove sheet 2?','This removes the sprite sh
 $('add2').onclick=()=>{document.body.classList.remove('one');update();$('st2').scrollIntoView({behavior:'smooth',block:'center'})};
 $('comb').onclick=()=>{comb=true;update()};
 $('sep').onclick=()=>{comb=false;update()};
-$('flip').onclick=()=>{flip=!flip;$('flip').classList.toggle('on',flip);draw()};
-$('onion').onclick=()=>{onion=!onion;$('onion').classList.toggle('on',onion);draw()};
+$('flip').onclick=()=>{flip=!flip;$('flip').classList.toggle('on',flip);draw();autosave()};
+$('onion').onclick=()=>{onion=!onion;$('onion').classList.toggle('on',onion);draw();autosave()};
 $('aCols').oninput=$('aRows').oninput=drawAsk;
 $('askForm').onsubmit=e=>{e.preventDefault();const c=Math.max(1,parseInt($('aCols').value)||1),r=Math.max(1,parseInt($('aRows').value)||1);
   $('ask').classList.remove('open');const L=LS[pendN-1];setImg(L,pend,c,r);pend=null};
@@ -433,13 +593,13 @@ $('askNo').onclick=()=>{$('ask').classList.remove('open');pend=null};
 $('ask').addEventListener('keydown',e=>{if(e.key==='Escape')$('askNo').click()});
 
 // shifting
-$('tg').onclick=e=>{const b=e.target.closest('button');if(b){tgt=+b.dataset.n;syncShift();draw()}};
+$('tg').onclick=e=>{const b=e.target.closest('button');if(b){tgt=+b.dataset.n;syncShift();draw();autosave()}};
 $('sx').oninput=()=>{const L=LS[tgt-1];move(L,parseInt($('sx').value)||0,L.dy)};
 $('sy').oninput=()=>{const L=LS[tgt-1];move(L,L.dx,parseInt($('sy').value)||0)};
 for(const[id,ax,ay]of[['nu',0,-1],['nd',0,1],['nl',-1,0],['nr',1,0]])$(id).onclick=e=>{const L=LS[tgt-1],m=e.shiftKey?5:1;move(L,L.dx+ax*m,L.dy+ay*m)};
 $('nr0').onclick=()=>{const L=LS[tgt-1];if(L.img){resetPos(L);update()}};
-$('op').oninput=()=>{LS[tgt-1].op=+$('op').value;$('opv').textContent=$('op').value+'%';draw()};
-$('top').oninput=draw;
+$('op').oninput=()=>{LS[tgt-1].op=+$('op').value;$('opv').textContent=$('op').value+'%';draw();autosave()};
+$('top').oninput=()=>{draw();autosave()};
 const cv3=$('cv3');
 cv3.addEventListener('pointerdown',e=>{const L=LS[tgt-1];if(!L.img)return;e.preventDefault();drag={x:e.clientX,y:e.clientY,dx:L.dx,dy:L.dy,k:box().w/cv3.getBoundingClientRect().width};cv3.setPointerCapture(e.pointerId)});
 cv3.addEventListener('pointermove',e=>{if(!drag)return;const L=LS[tgt-1],nx=drag.dx+Math.round((e.clientX-drag.x)*drag.k*(flip?-1:1)),ny=drag.dy+Math.round((e.clientY-drag.y)*drag.k);if(nx!==L.dx||ny!==L.dy)move(L,nx,ny)});
@@ -450,6 +610,7 @@ for(const L of LS){
   const n=L.n;
   for(const k of['slice','cols','rows','fw','fh','ox','oy','gx','gy','r0','r1','delay'])$(k+n).addEventListener('input',()=>{if(L.img)update()});
   $('sz'+n).oninput=()=>{if(L.img)drawSheet(L)};
+  $('det'+n).onclick=()=>{if(!L.img)return;const d=detect(L.img);const set={slice:'grid',cols:d.cols,rows:d.rows,ox:0,oy:0,gx:0,gy:0,r0:0,r1:d.cols*d.rows-1};for(const k in set)$(k+n).value=set[k];update();toast(d.ok?`Sheet ${n}: detected ${d.cols} × ${d.rows}.`:`Sheet ${n}: no clear gaps found — guessed ${d.cols} × ${d.rows}.`)};
   $('all'+n).onclick=()=>{if(!L.img)return;$('r0'+n).value=0;$('r1'+n).value=L.G.total-1;update()};
   $('rowb'+n).onclick=()=>{if(!L.img)return;const r=Math.floor(at(L).k/L.G.cols);$('r0'+n).value=r*L.G.cols;$('r1'+n).value=r*L.G.cols+L.G.cols-1;update()};
   $('sh'+n).addEventListener('click',e=>{
@@ -506,7 +667,19 @@ function theme(t){root.dataset.theme=t;for(const b of $('theme').children)b.clas
 $('theme').onclick=e=>{const b=e.target.closest('button');if(b)theme(b.dataset.t)};
 {let t=null;try{t=localStorage.getItem('sst-theme')}catch(e){}theme(t||root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}
 
-restore();update();makeSample();requestAnimationFrame(loop);
+$('exOpen').onclick=openExport;
+$('exClose').onclick=()=>$('exp').classList.remove('open');
+$('exp').addEventListener('keydown',e=>{if(e.key==='Escape')$('exClose').click()});
+for(const id of['exWhat','exFmt','exScale','exCols'])$(id).addEventListener('input',makeExport);
+$('pSave').onclick=()=>{const b=new Blob([JSON.stringify(project())],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sprite-project.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Project file saved (sprite-project.json).')};
+$('pOpen').onclick=()=>$('pFile').click();
+$('pFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>applyProject(JSON.parse(t))).then(()=>toast('Project opened.')).catch(()=>toast('That file isn\'t a sprite sheet tester project.'))};
+$('pNew').onclick=()=>{cfmFn=()=>{L2.img=null;L2.seq=[];L2.seqOn=false;comb=false;document.body.classList.add('one');makeSample()};
+  $('cfmT').textContent='Start over?';$('cfmMsg').textContent='This clears both sheets, their slicing and sequences, and loads the sample. Save a project file first if you want to keep this.';$('cfmYes').textContent='Start over';$('cfm').style.display='grid';$('cfmNo').focus()};
+
+restore();update();
+idb('readonly',s=>s.get('project')).then(p=>p&&p.layers&&p.layers[0]?applyProject(p).then(()=>toast('Restored your last session.')):Promise.reject()).catch(()=>makeSample()).finally(()=>{ready=true});
+requestAnimationFrame(loop);
 }
 </script>
 </body>
