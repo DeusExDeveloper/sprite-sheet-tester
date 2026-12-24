@@ -19,8 +19,38 @@
 <meta name="twitter:title" content="Sprite Sheet Tester – Preview, Slice &amp; Export Sprite Animations Online">
 <meta name="twitter:description" content="Free online sprite sheet tester. Drop in a sprite sheet, slice it into frames, preview the animation at any FPS, build custom frame sequences, layer two sheets, and export as GIF or PNG. Runs in your browser.">
 <meta name="twitter:image" content="https://spritesheettester.com/og-image.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%23e2553b%22/%3E%3Cg%20fill%3D%22%23fff%22%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%2219.33%22%20y%3D%226%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%2212.67%22%20y%3D%2212.67%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%226%22%20y%3D%2219.33%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3Crect%20x%3D%2219.33%22%20y%3D%2219.33%22%20width%3D%226.67%22%20height%3D%226.67%22/%3E%3C/g%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2220%22%20height%3D%2220%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="claude:search" content="A browser tool for testing sprite sheet animations. Load a sprite sheet, optionally add a second one to view side by side, slice each by rows and columns or frame size, and play them in sync with FPS, loop, ping-pong, zoom, onion skin and flip controls. A Combine button layers both sheets in one preview where either can be shifted into place, and each sheet has a sheet view and a drag-and-drop sequence editor for a custom frame order. Animations export as GIF or PNG sprite sheets, work is saved automatically, and frame grids can be auto-detected. Similar to online sprite animation previewers.">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://spritesheettester.com/#website",
+   "name": "Sprite Sheet Tester",
+   "url": "https://spritesheettester.com/"
+  },
+  {
+   "@type": "WebApplication",
+   "@id": "https://spritesheettester.com/#app",
+   "name": "Sprite Sheet Tester",
+   "url": "https://spritesheettester.com/",
+   "image": "https://spritesheettester.com/og-image.png",
+   "applicationCategory": "DesignApplication",
+   "operatingSystem": "Any (web browser)",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "description": "Free online tool to slice sprite sheets, preview sprite animations at any FPS, build custom frame sequences, layer two sheets and export to GIF or PNG."
+  }
+ ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +79,9 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .stack>*{margin-top:16px}
+.about{padding-block:24px 32px}.about h2{font-size:26px}.about h3{font-size:18px}
+.about p{color:var(--mute);margin:8px 0 0;max-width:70ch}.about a{color:var(--acc2)}
+.aboutgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px;margin:24px 0 16px}
 @media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -169,6 +202,18 @@ body:not(.one) #add2{display:none}
 </style>
 <section class="wrap duo" id="slicing"></section>
 <section class="wrap stack" id="lower" style="padding-bottom:24px"></section>
+
+<section class="wrap about" id="about">
+  <h2>Free online sprite sheet tester and animation previewer</h2>
+  <p>Drop in a sprite sheet, set its columns and rows, and watch the animation play before you import it into your game. Sprite Sheet Tester is made for game developers and pixel artists. It's free, needs no account, and never uploads your images.</p>
+  <div class="aboutgrid">
+    <div><h3>Slice a sprite sheet into frames</h3><p>Split by columns and rows or by frame size in pixels, with an offset and gap for padded sheets. The grid can be auto-detected from the gaps between frames.</p></div>
+    <div><h3>Preview at any speed</h3><p>Play at 1 to 60 FPS as a loop, ping-pong, play-once or reverse. Step through frames, turn on onion skin and zoom in with sharp pixels.</p></div>
+    <div><h3>Convert a sprite sheet to GIF</h3><p>Export the animation as a GIF, or as a new PNG sprite sheet with only the frames you want, at 1× to 8× scale.</p></div>
+    <div><h3>Layer two sprite sheets</h3><p>Add dust, a slash or another effect on top of a character, line it up pixel by pixel and export the combined result.</p></div>
+  </div>
+  <p>Using Godot, Unity, GameMaker or Phaser? See <a href="/how-it-works/">how to test a sprite sheet and use the settings in your engine</a>.</p>
+</section>
 
 <footer class="wrap" style="padding:8px 16px 32px;text-align:center;font-size:14px;color:var(--mute)">Images stay in your browser and are saved there automatically · Space play/pause, ← → step · <a href="/how-it-works/" style="color:inherit">How it works &amp; FAQ</a> · v1.0</footer>
 
